@@ -4,7 +4,7 @@
 
 ## Mac
 
-1. 在 [Releases](https://github.com/TerryShao19/diet-record-offline/releases/latest) 下载 `饮食记录 离线版.dmg`。
+1. 在 [Releases](https://github.com/TerryShao19/diet-record-offline/releases/latest) 下载 `DietRecord-Offline-1.0.0.dmg`（安装后显示为「饮食记录 离线版」）。
 2. 打开 DMG，把「饮食记录 离线版」拖进「应用程序」。
 3. 双击运行；它会启动本机服务并打开浏览器。应用只监听 `127.0.0.1:8785`，不开放局域网。
 4. 数据保存在 `~/Library/Application Support/DietRecord/diet-record.sqlite3`，退出应用后仍然保留。
