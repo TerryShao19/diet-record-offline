@@ -1,7 +1,7 @@
 "use strict";
 const PREFIX="diet-record-offline-";
-const VERSION=PREFIX+"v15b";
-const CORE=["./","index.html","style.css?v=15","model.js?v=15","storage.js?v=15","app.js?v=15","import.js?v=15","manifest.json","assets/app-icon-180.png","assets/app-icon-192.png","assets/app-icon-512.png"];
+const VERSION=PREFIX+"v16a";
+const CORE=["./","index.html","style.css?v=16","model.js?v=16","storage.js?v=16","app.js?v=16","import.js?v=16","manifest.json","assets/app-icon-180.png","assets/app-icon-192.png","assets/app-icon-512.png"];
 const bust=url=>url+(url.includes("?")?"&":"?")+"sw="+VERSION;
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(VERSION).then(cache=>Promise.all(CORE.map(url=>
