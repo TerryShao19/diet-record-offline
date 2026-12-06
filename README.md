@@ -11,6 +11,8 @@
 
 Mac 应用需要系统自带或自行安装的 Python 3.9+。应用本身不含 Python 运行时。
 
+如果从 GitHub 下载后提示“无法验证开发者”，在 Finder 里右键应用 →「打开」即可；本机已经安装的版本不受影响。
+
 ## iPhone / iPad
 
 macOS 的 `.app` / `.dmg` 不能在 iOS 上安装。iPhone、iPad 使用同一个仓库的本地网页版：
