@@ -1,6 +1,6 @@
 "use strict";
 const PREFIX="diet-record-offline-";
-const VERSION=PREFIX+"v15";
+const VERSION=PREFIX+"v15b";
 const CORE=["./","index.html","style.css?v=15","model.js?v=15","storage.js?v=15","app.js?v=15","import.js?v=15","manifest.json","assets/app-icon-180.png","assets/app-icon-192.png","assets/app-icon-512.png"];
 const bust=url=>url+(url.includes("?")?"&":"?")+"sw="+VERSION;
 self.addEventListener("install",event=>{
@@ -12,16 +12,9 @@ self.addEventListener("install",event=>{
   ))).then(()=>self.skipWaiting()));
 });
 self.addEventListener("activate",event=>{
-  event.waitUntil((async()=>{
-    const keys=await caches.keys();
-    const hadOld=keys.some(key=>key.startsWith(PREFIX)&&key!==VERSION);
-    await Promise.all(keys.filter(key=>key.startsWith(PREFIX)&&key!==VERSION).map(key=>caches.delete(key)));
-    await self.clients.claim();
-    if(hadOld){
-      const windows=await self.clients.matchAll({type:"window"});
-      await Promise.all(windows.map(client=>client.navigate(client.url).catch(()=>{})));
-    }
-  })());
+  event.waitUntil(caches.keys()
+    .then(keys=>Promise.all(keys.filter(key=>key.startsWith(PREFIX)&&key!==VERSION).map(key=>caches.delete(key))))
+    .then(()=>self.clients.claim()));
 });
 self.addEventListener("fetch",event=>{
   const request=event.request;
