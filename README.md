@@ -4,7 +4,7 @@
 
 ## Mac
 
-1. 在 [Releases](https://github.com/TerryShao19/diet-record-offline/releases/latest) 下载 `DietRecord-Offline-1.0.2.dmg`（安装后显示为「饮食记录 离线版」）。
+1. 在 [Releases](https://github.com/TerryShao19/diet-record-offline/releases/latest) 下载 `DietRecord-Offline-1.0.3.dmg`（安装后显示为「饮食记录 离线版」）。
 2. 打开 DMG，把「饮食记录 离线版」拖进「应用程序」。
 3. 双击运行；它会启动本机服务并打开浏览器。应用只监听 `127.0.0.1:8785`，不开放局域网。
 4. 数据保存在 `~/Library/Application Support/DietRecord/diet-record.sqlite3`，退出应用后仍然保留。
@@ -33,6 +33,12 @@ macOS 的 `.app` / `.dmg` 不能在 iOS 上安装。iPhone、iPad 使用同一�
 - 在设备 B：「选择数据文件」→ 选择「合并导入」。
 - 数据文件包含食品库、饮食记录、体重、场所、套餐和目标设置；重复项会去重，较新的修改覆盖较旧的修改。
 - 删除操作不会自动传播；删除后请在另一台设备也删一下，或使用「替换导入」让两边完全一致。
+
+## 配菜
+
+配菜是主菜的补充，例如米粉加鸡蛋、加豆干。在「食物库 → 编辑食品 → 配菜」里添加，或把食品类别设为「配菜」。
+
+配菜只出现在编辑主菜时的配菜选择器，不会单独出现在点餐菜单、推荐或「吃一口」里；「已含在底价」的配菜会随主菜一起计入。
 
 ## 与联网版的区别
 
