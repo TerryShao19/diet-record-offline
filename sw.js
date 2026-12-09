@@ -1,6 +1,6 @@
 "use strict";
-const VERSION="diet-record-v24";
-const CORE=["./","index.html","style.css?v=24","model.js?v=24","storage.js?v=24","app.js?v=24","import.js?v=24","manifest.json","assets/app-icon-180.png","assets/app-icon-192.png","assets/app-icon-512.png"];
+const VERSION="diet-record-v25";
+const CORE=["./","index.html","style.css?v=25","model.js?v=25","storage.js?v=25","app.js?v=25","import.js?v=25","manifest.json","assets/app-icon-180.png","assets/app-icon-192.png","assets/app-icon-512.png"];
 const bust=url=>url+(url.includes("?")?"&":"?")+"sw="+VERSION;
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(VERSION).then(cache=>Promise.all(CORE.map(url=>

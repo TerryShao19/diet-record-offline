@@ -4,7 +4,7 @@
 
 ## Mac
 
-1. 在 [Releases](https://github.com/TerryShao19/diet-record-offline/releases/latest) 下载 `DietRecord-Offline-1.1.3.dmg`（安装后显示为「饮食记录 离线版」）。
+1. 在 [Releases](https://github.com/TerryShao19/diet-record-offline/releases/latest) 下载 `DietRecord-Offline-1.1.4.dmg`（安装后显示为「饮食记录 离线版」）。
 2. 打开 DMG，把「饮食记录 离线版」拖进「应用程序」。
 3. 双击运行；它会打开独立应用窗口，并启动只监听 `127.0.0.1:8785` 的本机服务，不开放局域网。
 4. 数据保存在 `~/Library/Application Support/DietRecord/diet-record.sqlite3`，退出应用后仍然保留。
@@ -20,6 +20,10 @@ Mac 应用需要系统自带或自行安装的 Python 3.9+。应用本身不含 
 ## 多选打包一餐
 
 在「今日 → 餐食记录」点「多选」，勾选同一天的两笔以上记录，再点「打包为一餐」。可以给合并后的一餐填写统一总价，食品明细和营养会保留，原记录由新记录替代。适合一次拿了很多样、只知道总价而不知道单价的情况。
+
+## 吃一口按分类筛选
+
+在「吃一口 → 选食品」中，搜索框下方会列出你在食物库建立的类别按钮（配菜除外）。点选类别即可只看该类的食品，也可以再输入搜索词叠加过滤；类别多时按钮自动换行，全部可见。
 
 ## iPhone / iPad
 

@@ -6,7 +6,7 @@ const notice=document.querySelector("#toast");
 const wallpaper=document.querySelector("#wallpaper");
 let state=loadState(), day=wallClock().date, view="home", activeVenue=null, drawn=null;
 let filter="all", cart={}, orderOpen=false, dinnerType="正餐", mealsLeft=2, variation=0;
-let settingsTab="targets", chartRange="week", chartMetric="kcal", month=day.slice(0,7), quickTab="known";
+let settingsTab="targets", chartRange="week", chartMetric="kcal", month=day.slice(0,7), quickTab="known", quickCat="all";
 let lastRemoved=null, toastTimer, lastFocus=null;
 let selectMode=false;
 const selectedEntries=new Set();
@@ -328,22 +328,33 @@ function dayToEdit(entry){if(entry.day!==day){day=entry.day;month=day.slice(0,7)
 function weightDialog(){
   dialog("记录体重",'<form data-form="weight">'+field("weight","体重（kg）","number",state.days[day]?.weight??"", 'required min="20" max="500" step="0.1" autofocus')+formAction("保存",btn("用最近记录更新基准","baseline",undefined,"btn ghost left"))+'</form>');
 }
+function quickCategories(){
+  return [["all","全部"],...state.categories.filter(c=>c.id!=="side").map(c=>[c.id,c.name])];
+}
+function quickCategoryChips(){
+  const cats=quickCategories();
+  if(!cats.some(([key])=>key===quickCat))quickCat="all";
+  return '<div class="quick-cats" id="quick-cats">'+cats.map(([key,name])=>'<button type="button" class="tab '+(quickCat===key?"on":"")+'" '+attrs("quickCat",key)+'>'+esc(name)+'</button>').join("")+'</div>';
+}
 function quickDialog(){
   const top=segment([["known","选食品"],["unknown","随便吃口"]],quickTab,"quickTab");
   if(quickTab==="unknown"){
     dialog("吃一口",top+'<form data-form="unknown" class="fields" style="margin-top:13px">'+field("name","吃了什么","text","","required autofocus maxlength=\"70\" placeholder=\"例如：朋友分的半包饼干\"")+'<small>先按当前时间入账，拿到成分表后再补。加入食物库也会记下这一口。</small><div class="form-actions"><button type="submit" value="record" class="btn primary">记下来</button><button type="submit" value="library" class="btn soft">加入食物库</button></div></form>');
     return;
   }
-  dialog("吃一口",top+'<label class="sr" for="quick-search">搜索食品</label><input id="quick-search" class="search" data-input="quickSearch" style="margin-top:12px" placeholder="找食品、饮料或补剂"><div class="quick-list" id="quick-results">'+quickResults("")+'</div>',false);
+  dialog("吃一口",top+'<label class="sr" for="quick-search">搜索食品</label><input id="quick-search" class="search" data-input="quickSearch" style="margin-top:12px" placeholder="找食品、饮料或补剂">'+quickCategoryChips()+'<div class="quick-list" id="quick-results">'+quickResults("")+'</div>',false);
 }
 function quickResults(q){
   const ordered=[...state.foods].sort((a,b)=>{
     const recent=k=>state.entries.slice(-12).reduce((score,e)=>score+Number(e.items.some(i=>i.food===k)),0);
     return recent(b.id)-recent(a.id);
   });
-  const matches=ordered.filter(f=>f.name.toLowerCase().includes(q.toLowerCase()));
-  const foods=matches.filter(f=>f.category!=="side");
-  return foods.length?foods.map(f=>'<div class="quick-row">'+picture(f,"thumb")+'<button class="info" '+attrs("quickQty",f.id)+'><strong>'+esc(f.name)+'</strong><small>每'+esc(f.unit)+' · '+(has(withEnergy(f.n).kcal)?auditValue(withEnergy(f.n).kcal):"营养待补")+'</small></button><button class="btn soft" aria-label="记一'+esc(f.unit+f.name)+'" '+attrs("quickAdd",f.id)+'>'+icon("plus","tiny")+' 1'+esc(f.unit)+'</button></div>').join(""):matches.length?'<p class="empty">配菜不能单独记录，请在点主菜时添加。</p>':'<p class="empty">没找到。可以用「随便吃口」先记名称。</p>';
+  const term=q.trim().toLowerCase();
+  const matches=ordered.filter(f=>f.name.toLowerCase().includes(term));
+  const foods=matches.filter(f=>f.category!=="side"&&(quickCat==="all"||f.category===quickCat));
+  if(foods.length)return foods.map(f=>'<div class="quick-row">'+picture(f,"thumb")+'<button class="info" '+attrs("quickQty",f.id)+'><strong>'+esc(f.name)+'</strong><small>每'+esc(f.unit)+' · '+(has(withEnergy(f.n).kcal)?auditValue(withEnergy(f.n).kcal):"营养待补")+'</small></button><button class="btn soft" aria-label="记一'+esc(f.unit+f.name)+'" '+attrs("quickAdd",f.id)+'>'+icon("plus","tiny")+' 1'+esc(f.unit)+'</button></div>').join("");
+  if(quickCat!=="all")return '<p class="empty">这个类别下没有'+(term?"匹配的":"可记录的")+'食品。</p>';
+  return matches.length?'<p class="empty">配菜不能单独记录，请在点主菜时添加。</p>':'<p class="empty">没找到。可以用「随便吃口」先记名称。</p>';
 }
 function qtyDialog(action,arg){
   const [a,b]=arg.split("|"), isSide=action==="sideQty", isOrder=action==="cartQty"||isSide;
@@ -755,6 +766,13 @@ const actions={
   },
   quick:arg=>{quickTab=arg==="unknown"?"unknown":"known";quickDialog();},
   quickTab:arg=>{quickTab=arg;quickDialog();},
+  quickCat:arg=>{
+    quickCat=arg;
+    const chips=document.querySelector("#quick-cats");
+    if(chips)chips.outerHTML=quickCategoryChips();
+    const search=document.querySelector("#quick-search"), results=document.querySelector("#quick-results");
+    if(results)results.innerHTML=quickResults(search?.value||"");
+  },
   quickAdd:arg=>addQuick(byFood(arg),1),
   quickQty:arg=>qtyDialog("quickQty",arg),
   pending:pendingDialog,
