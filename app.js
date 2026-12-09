@@ -195,7 +195,7 @@ function logRow(entry,selecting=false,selected=false){
   const note=[byVenue(entry.venue)?.name,entry.note].filter(Boolean).join(" · ");
   const label=entry.draft?"待吃":partial?"待补营养":nfmt(s.n.kcal)+" kcal";
   const mark=selecting?'<span class="select-mark" aria-hidden="true">'+icon("check","tiny")+'</span>':"";
-  return '<button type="button" class="log-row'+(selecting?" selecting":"")+(selected?" selected":"")+'" '+(selecting?attrs("selectEntry",entry.id)+' aria-pressed="'+selected+'"':attrs("edit",entry.id))+'>'+mark+'<span class="time num">'+esc(entry.time)+'</span><span><span class="log-title">'+esc(entry.name)+'</span><br><span class="log-summary">'+esc([parts,note].filter(Boolean).join(" / "))+'</span></span><span class="log-tail"><span class="'+(partial?"status gray":"small")+'">'+label+'</span><span class="price small">'+(s.pendingCost&&s.cost===0?"待补餐费":cash(s.cost))+'</span></span></button>';
+  return '<button type="button" class="log-row'+(selecting?" selecting":"")+(selected?" selected":"")+'" '+(selecting?attrs("selectEntry",entry.id)+' aria-pressed="'+selected+'"':attrs("edit",entry.id))+'>'+mark+'<span class="time num">'+esc(entry.time)+'</span><span class="log-main"><span class="log-title">'+esc(entry.name)+'</span><span class="log-summary">'+esc([parts,note].filter(Boolean).join(" / "))+'</span></span><span class="log-tail"><span class="'+(partial?"status gray":"small")+'">'+label+'</span><span class="price small">'+(s.pendingCost&&s.cost===0?"待补餐费":cash(s.cost))+'</span></span></button>';
 }
 function venues(){
   const clock=wallClock();
@@ -311,7 +311,7 @@ function supplementHistory(){
   const first=chartRange==="year"?day.slice(0,4)+"-01-01":points[0].day;
   const last=chartRange==="year"?day.slice(0,4)+"-12-31":points.at(-1).day;
   const records=state.entries.filter(e=>!e.draft&&e.day>=first&&e.day<=last).flatMap(e=>e.items.filter(i=>i.micro||byFood(i.food)?.category==="supp").map(i=>({day:e.day,id:e.id,item:i}))).sort((a,b)=>b.day.localeCompare(a.day));
-  return records.length?'<div class="list">'+records.map(({day,id,item})=>'<button class="log-row" '+attrs("edit",id)+'><span class="time">'+esc(day.slice(5))+'</span><span><span class="log-title">'+esc(item.name)+'</span><br><span class="log-summary">'+esc(item.micro)+'</span></span><span class="small">'+item.qty+' '+esc(item.unit)+'</span></button>').join("")+'</div>':'<p class="empty">这个时间范围暂无补剂记录。</p>';
+  return records.length?'<div class="list">'+records.map(({day,id,item})=>'<button class="log-row" '+attrs("edit",id)+'><span class="time">'+esc(day.slice(5))+'</span><span class="log-main"><span class="log-title">'+esc(item.name)+'</span><span class="log-summary">'+esc(item.micro)+'</span></span><span class="small">'+item.qty+' '+esc(item.unit)+'</span></button>').join("")+'</div>':'<p class="empty">这个时间范围暂无补剂记录。</p>';
 }
 function calendarDialog(){
   const [year,m]=month.split("-").map(Number), first=new Date(year,m-1,1), offset=first.getDay();
