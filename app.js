@@ -8,6 +8,8 @@ let state=loadState(), day=wallClock().date, view="home", activeVenue=null, draw
 let filter="all", cart={}, orderOpen=false, dinnerType="正餐", mealsLeft=2, variation=0;
 let settingsTab="targets", chartRange="week", chartMetric="kcal", month=day.slice(0,7), quickTab="known";
 let lastRemoved=null, toastTimer, lastFocus=null;
+let selectMode=false;
+const selectedEntries=new Set();
 let stagedSides=new Map();
 let libraryTab="foods";
 let libraryQuery="";
@@ -31,7 +33,8 @@ const glyphs={
   prevYear:"m11 6-6 6 6 6m8-12-6 6 6 6", nextYear:"m5 6 6 6-6 6m8-12 6 6-6 6", training:"M8 8v8m8-8v8M3 9v6m18-6v6M3 12h5m8 0h5m-13 0h8",
   search:"M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-2 4 6 6",
   bowl:"M3 11h18a9 8 0 0 1-18 0ZM8 4c1 1-1 2 0 4m4-5c1 1-1 3 0 5m4-4c1 1-1 2 0 4",
-  edit:"m14 6 4 4m-12 9 1-5L16 5l4 4-9 9Zm0 0h15"
+  edit:"m14 6 4 4m-12 9 1-5L16 5l4 4-9 9Zm0 0h15",
+  check:"m5 12 4 4L19 6"
 };
 const icon=(key,size="")=>'<svg class="icon '+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+glyphs[key]+'"/></svg>';
 const esc=value=>String(value??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
@@ -50,13 +53,15 @@ function toast(message,canUndo=false){
   clearTimeout(toastTimer);notice.innerHTML='<span>'+esc(message)+'</span>'+(canUndo?btn("撤销","undo",undefined,""):"");notice.classList.add("on");
   toastTimer=setTimeout(()=>notice.classList.remove("on"),5200);
 }
+function clearEntrySelection(){selectMode=false;selectedEntries.clear();}
 function go(next){
+  if(next!=="home")clearEntrySelection();
   view=next;if(next==="venues"){drawn=null;activeVenue=null;}
   if(next==="foods"||next==="venues") filter="all";
   if(modal.open) modal.close();
   render(); window.scrollTo(0,0);
 }
-function showDay(next){day=next;month=day.slice(0,7);go("home");}
+function showDay(next){clearEntrySelection();day=next;month=day.slice(0,7);go("home");}
 function dialog(title,content,focus=true){
   if(!modal.open)lastFocus=document.activeElement;
   modal.innerHTML='<div class="dialog-head"><h2 id="dialog-title">'+esc(title)+'</h2>'+iconBtn("关闭","close","close")+'</div><div class="dialog-body">'+content+'</div>';
@@ -158,15 +163,18 @@ function render(){
 }
 function home(){
   const d=daily(state,day), aim=targets(state,day), logs=dayEntries(state,day,true);
+  const chosen=logs.filter(entry=>selectedEntries.has(entry.id));
   const later=aim.low===aim.high?nfmt(aim.kcal):nfmt(aim.low)+"–"+nfmt(aim.high);
   const progress=NAMES.slice(1).map(k=>kpi(k,d.n[k],aim,d.pending[k])).join("");
+  const recordsHead='<div class="panel-head compact"><h2>餐食记录</h2><div class="head-actions"><span class="small">'+logs.length+' 笔</span>'+(logs.length>1&&!selectMode?btn("多选","selectMode",undefined,"btn ghost","check"):"")+'</div></div>';
+  const packBar=selectMode?'<div class="pack-bar"><span>已选 <strong>'+chosen.length+'</strong> 笔</span><div class="head-actions"><button type="button" class="btn primary" '+attrs("packSelected")+(chosen.length<2?" disabled":"")+'>'+icon("bowl","tiny")+'打包为一餐</button>'+btn("取消","selectMode",undefined,"btn ghost")+'</div></div>':"";
   const needsAudit=aim.mode==="macro"&&d.n.kcal>aim.high+.5&&NAMES.slice(1).every(k=>d.n[k]<aim[k]-.5);
   return '<div class="columns"><div class="stack"><section class="card hero" aria-label="摄入进度"><div class="training-toggle">'+segment([[0,"休息日"],[1,"训练日"]],state.days[day]?.training?1:0,"training")+'</div><div class="cal-main"><strong class="num">'+nfmt(d.n.kcal)+'</strong><span> / '+later+' kcal</span></div>'+kpi("kcal",d.n.kcal,aim,d.pending.kcal)+(aim.mode==="macro"?'<div class="nutr-grid">'+progress+'</div>':"")+
   (needsAudit?'<div class="subline soft-box">热量已超出，三项营养仍低于目标。'+btn("核对热量","auditEnergy",undefined,"btn soft")+'</div>':"")+
   '<div class="subline">'+btn((has(d.weight)?d.weight+" kg":"记录体重"),"weight",undefined,"btn soft","scale")+(d.pendingEntries?btn("待补营养 "+d.pendingEntries+" 项","pending",undefined,"pill pending"):"")+(aim.bonus?'<span class="status">训练日 +'+nfmt(aim.bonus)+' kcal</span>':"")+(aim.mode==="macro"&&!needsAudit?btn("核对热量","auditEnergy",undefined,"btn ghost"):"")+'</div></section>'+
   '<div class="actions">'+homeAction("吃一口","quick",undefined,"plus")+homeAction("吃一顿","nav","venues","bowl")+homeAction("吃什么","chooseMeal","正餐","shuffle")+homeAction("训练餐","trainingMeals",undefined,"training")+'</div>'+
   '<div class="wallet"><span>'+icon("wallet","tiny")+'当日餐费'+(d.pendingCost?'<small>· '+d.pendingCost+' 项待补</small>':"")+'</span><strong class="price">'+cash(d.cost)+'</strong></div></div>'+
-  '<section class="card"><div class="panel-head compact"><h2>餐食记录</h2><span class="small">'+logs.length+' 笔</span></div><div class="list">'+(logs.length?logs.map(logRow).join(""):'<p class="empty">这一天还没有餐食记录。</p>')+'</div></section></div>'+
+  '<section class="card">'+recordsHead+packBar+'<div class="list">'+(logs.length?logs.map(entry=>logRow(entry,selectMode,selectedEntries.has(entry.id))).join(""):'<p class="empty">这一天还没有餐食记录。</p>')+'</div></section></div>'+
   '<section class="card chart-card"><div class="panel-head compact"><div><h2>最近 7 天</h2><p class="small">每日热量 · kcal</p></div>'+btn("查看趋势","nav","trends","btn ghost")+'</div>'+chart(trendData(state,day,"week"),["kcal"],"week")+'</section>';
 }
 function homeAction(name,action,arg,symbol){
@@ -181,12 +189,13 @@ function energyAuditDialog(){
   dialog("热量核对",'<dl class="audit-summary"><dt>当日已计热量</dt><dd>'+auditValue(actual.n.kcal)+'</dd><dt>已知碳蛋脂换算</dt><dd>'+known+(pending?' <small>有待补项</small>':"")+'</dd><dt>当日热量目标</dt><dd>'+range+'</dd><dt>碳蛋脂目标折合</dt><dd>'+auditValue(kcalFrom(aim))+'</dd></dl><p class="section-note">手填的千焦按 1 kcal = 4.184 kJ 换算。热量留空且碳蛋脂齐全时，按 4 / 4 / 9 估算。点下方记录可以纠正输入单位。</p>'+table+'<div class="form-actions">'+btn("查看目标设置","auditSettings",undefined,"btn soft")+'</div>',false);
 }
 const auditValue=value=>has(value)?nfmt(value)+" kcal":"待补";
-function logRow(entry){
+function logRow(entry,selecting=false,selected=false){
   const s=entryTotals(entry), partial=NAMES.some(k=>s.pending[k]>0);
   const parts=entry.items.map(i=>i.name+(i.qty!==1?" ×"+i.qty:"")).join(" · ");
   const note=[byVenue(entry.venue)?.name,entry.note].filter(Boolean).join(" · ");
   const label=entry.draft?"待吃":partial?"待补营养":nfmt(s.n.kcal)+" kcal";
-  return '<button class="log-row" '+attrs("edit",entry.id)+'><span class="time num">'+esc(entry.time)+'</span><span><span class="log-title">'+esc(entry.name)+'</span><br><span class="log-summary">'+esc([parts,note].filter(Boolean).join(" / "))+'</span></span><span class="log-tail"><span class="'+(partial?"status gray":"small")+'">'+label+'</span><span class="price small">'+(s.pendingCost&&s.cost===0?"待补餐费":cash(s.cost))+'</span></span></button>';
+  const mark=selecting?'<span class="select-mark" aria-hidden="true">'+icon("check","tiny")+'</span>':"";
+  return '<button type="button" class="log-row'+(selecting?" selecting":"")+(selected?" selected":"")+'" '+(selecting?attrs("selectEntry",entry.id)+' aria-pressed="'+selected+'"':attrs("edit",entry.id))+'>'+mark+'<span class="time num">'+esc(entry.time)+'</span><span><span class="log-title">'+esc(entry.name)+'</span><br><span class="log-summary">'+esc([parts,note].filter(Boolean).join(" / "))+'</span></span><span class="log-tail"><span class="'+(partial?"status gray":"small")+'">'+label+'</span><span class="price small">'+(s.pendingCost&&s.cost===0?"待补餐费":cash(s.cost))+'</span></span></button>';
 }
 function venues(){
   const clock=wallClock();
@@ -363,6 +372,20 @@ function timeInputs(time){
 }
 function numberFields(n){
   return '<div class="field-grid four">'+NAMES.map(k=>field(k,METRICS[k][0]+"（"+METRICS[k][1]+"）","number",n[k]??"",'min="0" step="any" placeholder="待补"')).join("")+'</div>';
+}
+function packDialog(){
+  const entries=[...selectedEntries].map(entryBy).filter(Boolean).sort((a,b)=>a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+  if(entries.length<2){toast("至少选择两笔记录");return;}
+  if(new Set(entries.map(entry=>entry.day)).size>1){toast("只能打包同一天的记录");return;}
+  const itemCount=entries.reduce((sum,entry)=>sum+entry.items.length,0);
+  const sums=entries.map(entry=>entryTotals(entry));
+  const known=sums.every(sum=>!sum.pendingCost)?round(sums.reduce((total,sum)=>total+sum.cost,0),2):null;
+  const rows=entries.map((entry,index)=>'<span>'+esc(entry.name)+' <b class="price">'+(sums[index].pendingCost?"待补":cash(sums[index].cost))+'</b></span>').join("");
+  dialog("打包为一餐",'<form data-form="pack"><div class="field-grid">'+
+    field("name","餐名","text","打包的一餐",'required maxlength="70"')+
+    field("paid","这一餐总价（元）","number",known??"",'min="0" step=".01" inputmode="decimal" autofocus placeholder="'+(known===null?"不知道单价就只填总价":"留空则按食品单价合计")+'"')+
+    '</div><p class="section-note">将合并 '+entries.length+' 笔记录、'+itemCount+' 样食品，时间取最早 '+esc(entries[0].time)+'。合并后原记录由这一餐替代。</p>'+
+    '<div class="pack-summary">'+rows+'</div>'+formAction("打包为一餐")+'</form>',true);
 }
 function editDialog(entry,append=false){
   if(!entry)return;
@@ -740,6 +763,13 @@ const actions={
   priceDown:arg=>adjustPrice(modal.querySelector('[name="'+arg+'"]'),-1),
   priceUp:arg=>adjustPrice(modal.querySelector('[name="'+arg+'"]'),1),
   edit:arg=>{const item=entryBy(arg);if(item){dayToEdit(item);editDialog(item);}},
+  selectMode:()=>{selectMode=!selectMode;if(!selectMode)selectedEntries.clear();render();},
+  selectEntry:arg=>{
+    if(!selectMode)return;
+    if(selectedEntries.has(arg))selectedEntries.delete(arg);else selectedEntries.add(arg);
+    render();
+  },
+  packSelected:packDialog,
   recordToFood:arg=>{
     const [entryId,index]=arg.split("|");
     const form=modal.querySelector('form[data-form="edit"]');
@@ -937,6 +967,21 @@ const forms={
     const before=entryBy(form.dataset.id);
     const after=readMealEdit(before,d);
     after.draft=false;record(after,"记录已更新");
+  },
+  pack:(d)=>{
+    const entries=[...selectedEntries].map(entryBy).filter(Boolean).sort((a,b)=>a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+    if(entries.length<2)throw new Error("至少选择两笔记录");
+    if(new Set(entries.map(entry=>entry.day)).size>1)throw new Error("只能打包同一天的记录");
+    const name=String(d.get("name")).trim()||"打包的一餐", paid=val(d.get("paid"));
+    const type=entries.map(entry=>entry.type).find(value=>value!=="随手记"&&value!=="补剂")||(entries.every(entry=>entry.type==="补剂")?"补剂":"正餐");
+    const notes=[...new Set(entries.map(entry=>entry.note).filter(Boolean))];
+    const merged=markUpdated({id:id(),day:entries[0].day,time:entries[0].time,name,type,note:notes.join("；"),venue:entries.find(entry=>entry.venue)?.venue||"",items:entries.flatMap(entry=>clone(entry.items)),paid,draft:entries.every(entry=>entry.draft)});
+    const ids=new Set(entries.map(entry=>entry.id));
+    state.entries=state.entries.filter(entry=>!ids.has(entry.id));
+    saveRecord(state,merged);
+    clearEntrySelection();
+    done();modal.close();render();
+    toast("已合并 "+entries.length+" 笔为一餐"+(paid!==null?" · "+cash(paid):""));
   },
   append:(d,form)=>{
     const food=byFood(d.get("food"));if(!food)return;

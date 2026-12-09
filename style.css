@@ -314,3 +314,17 @@ dialog{color:var(--ink);border:1px solid var(--line);border-radius:21px;padding:
 :root[data-style="linear"] .mobile-nav{background:var(--mobile);border-top-color:var(--line)}
 :root[data-style="linear"] .mobile-nav button{border-radius:7px;font-weight:500}
 :root[data-style="linear"] .mobile-nav button.active{background:var(--pale);color:var(--accent)}
+
+.pack-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--quiet);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 7px;font-size:.84rem}
+.pack-bar .head-actions{gap:6px}
+.pack-bar .btn{min-height:34px;padding:5px 10px;font-size:.8rem;border-radius:9px}
+.log-row.selecting{grid-template-columns:24px 40px minmax(0,1fr) auto;border-radius:12px;padding-left:6px;padding-right:6px;transition:background .15s}
+.log-row.selecting:hover{background:var(--hover)}
+.log-row.selected,.log-row.selected:hover{background:var(--pale)}
+.log-row.selected .log-title,.log-row.selected .time{color:var(--accent)}
+.select-mark{width:22px;height:22px;border:1.5px solid var(--line);border-radius:50%;display:grid;place-items:center;background:var(--paper);color:transparent;flex:none;transition:background .15s,border-color .15s,color .15s}
+.select-mark .icon{width:13px;height:13px}
+.log-row.selected .select-mark{background:var(--accent);border-color:var(--accent);color:#fff}
+.pack-summary{display:grid;gap:5px;max-height:26vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--quiet);padding:9px 11px;margin-bottom:12px;font-size:.84rem}
+.pack-summary span{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pack-summary .price{white-space:nowrap}
