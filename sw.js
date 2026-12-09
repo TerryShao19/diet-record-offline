@@ -1,7 +1,6 @@
 "use strict";
-const PREFIX="diet-record-offline-";
-const VERSION=PREFIX+"v17a";
-const CORE=["./","index.html","style.css?v=17","model.js?v=17","storage.js?v=17","app.js?v=17","import.js?v=17","manifest.json","assets/app-icon-180.png","assets/app-icon-192.png","assets/app-icon-512.png"];
+const VERSION="diet-record-v22";
+const CORE=["./","index.html","style.css?v=22","model.js?v=22","storage.js?v=22","app.js?v=22","import.js?v=22","manifest.json","assets/app-icon-180.png","assets/app-icon-192.png","assets/app-icon-512.png"];
 const bust=url=>url+(url.includes("?")?"&":"?")+"sw="+VERSION;
 self.addEventListener("install",event=>{
   event.waitUntil(caches.open(VERSION).then(cache=>Promise.all(CORE.map(url=>
@@ -13,7 +12,7 @@ self.addEventListener("install",event=>{
 });
 self.addEventListener("activate",event=>{
   event.waitUntil(caches.keys()
-    .then(keys=>Promise.all(keys.filter(key=>key.startsWith(PREFIX)&&key!==VERSION).map(key=>caches.delete(key))))
+    .then(keys=>Promise.all(keys.filter(key=>key!==VERSION).map(key=>caches.delete(key))))
     .then(()=>self.clients.claim()));
 });
 self.addEventListener("fetch",event=>{

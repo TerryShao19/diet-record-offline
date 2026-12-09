@@ -102,20 +102,40 @@ function syncBanner(){
 function header(){
   return '<header class="top"><div><h1>'+(view==="home"?'<button class="date-title" '+attrs("nav","trends")+'>'+labelDate(day)+'</button>':view==="menu"?esc(byVenue(activeVenue)?.name||"配餐"):pageNames[view])+'</h1><p class="subtitle">'+(view==="home"?weekday(day)+" · "+GOALS[profile(state,day).goal]+" · 基准 "+profile(state,day).weight+" kg":view==="menu"?"选菜后预览这餐对今日进度的影响":view==="trends"?labelDate(day)+" · "+weekday(day):"")+'</p></div><div class="top-actions">'+(view==="menu"?btn("换场所","nav","venues","btn ghost"):"")+(offlineMode?"":iconBtn(localDatabase.enabled?"立即同步":"设备同步","sync","syncNow"))+iconBtn("打开月历","calendar","calendar")+iconBtn("设置","gear","nav","settings")+'</div></header>';
 }
+const THEMES=["light","night","system"];
+const STYLES=["apple","classic","notion","airbnb","linear"];
+const STYLE_COLORS={
+  apple:{light:"#f5f5f7",night:"#000000"},
+  classic:{light:"#f0f3f8",night:"#121824"},
+  notion:{light:"#f7f6f3",night:"#191918"},
+  airbnb:{light:"#ffffff",night:"#141414"},
+  linear:{light:"#f7f8f8",night:"#08090a"}
+};
+const systemDark=window.matchMedia?.("(prefers-color-scheme: dark)");
 function appearance(){
   const saved=state.appearance;
-  return {theme:saved?.theme==="night"?"night":"light",background:saved?.background||""};
+  return {
+    theme:THEMES.includes(saved?.theme)?saved.theme:"light",
+    style:STYLES.includes(saved?.style)?saved.style:"apple",
+    background:saved?.background||""
+  };
+}
+function resolvedTheme(theme){
+  return theme==="system"?(systemDark?.matches?"night":"light"):theme;
 }
 function renderAppearance(){
-  const {theme,background}=appearance();
-  document.documentElement.dataset.theme=theme;
-  document.querySelector('meta[name="theme-color"]').setAttribute("content",theme==="night"?"#121824":"#f0f3f8");
+  const {theme,style,background}=appearance(), actual=resolvedTheme(theme);
+  document.documentElement.dataset.theme=actual;
+  document.documentElement.dataset.style=style;
+  document.querySelector('meta[name="theme-color"]').setAttribute("content",
+    (STYLE_COLORS[style]||STYLE_COLORS.apple)[actual]);
   const photo=wallpaper.querySelector("img");
   if(background){
     if(photo.getAttribute("src")!==background)photo.setAttribute("src",background);
   }else if(photo.hasAttribute("src"))photo.removeAttribute("src");
   wallpaper.hidden=!background;
 }
+systemDark?.addEventListener?.("change",()=>{if(appearance().theme==="system")renderAppearance();});
 function saveAppearance(next,message){
   const previous=state.appearance;
   state.appearance=next;
@@ -401,9 +421,20 @@ function dataSettings(){
   }
   return '<section class="card"><div class="panel-head"><div><h2>数据备份</h2><p class="section-note">'+esc(localDatabase.status())+'</p></div><div class="head-actions">'+btn("立即同步","syncNow",undefined,"btn soft")+btn("导出记录 CSV","exportEntries",undefined,"btn soft")+btn("导出食品 CSV","exportFoods",undefined,"btn soft")+btn("导出备份","exportBackup",undefined,"btn primary")+'</div></div><form data-form="importBackup">'+field("backup","选择备份文件","file","",'required accept="application/json,.json"')+formAction("查看备份")+'</form><p class="section-note">导入时可选择合并或替换。修改会自动同步；点「立即同步」可手动推拉一次。两台设备同时修改会询问保留哪一份。</p></section>';
 }
+function styleOption(value,title,note){
+  const selected=appearance().style===value;
+  return '<button type="button" class="style-option" aria-pressed="'+selected+'" '+attrs("design",value)+'><span class="style-preview '+value+'" aria-hidden="true"><i></i><i></i><i></i></span><span class="style-copy"><strong>'+esc(title)+'</strong><small>'+esc(note)+'</small></span></button>';
+}
 function appearanceSettings(){
   const {theme,background}=appearance();
-  return '<section class="card appearance-card"><div class="panel-head"><h2>外观</h2>'+segment([["light","浅色"],["night","夜览"]],theme,"theme")+'</div><div class="appearance-background"><div class="panel-head compact"><h3>背景图片</h3>'+(background?btn("移除背景图","clearBackground",undefined,"btn ghost"):"")+'</div>'+(background?'<img class="wallpaper-preview" src="'+esc(background)+'" alt="当前背景图">':"")+'<form data-form="background">'+field("background","从设备选择图片","file","",'required accept="image/*"')+formAction(background?"更换背景":"应用背景")+'</form></div></section>';
+  return '<section class="card appearance-card"><div class="panel-head"><div><h2>外观</h2><p class="section-note">界面风格和显示模式会立即应用并保存。</p></div></div>'+
+  '<div class="appearance-section"><div class="panel-head compact"><h3>界面风格</h3><span class="small">内置 5 种设计语言，可随时切换</span></div><div class="style-picker">'+
+  styleOption("apple","Apple","浅灰底、蓝色强调、胶囊按钮")+styleOption("classic","经典","保留原有蓝色调与卡片样式")+
+  styleOption("notion","Notion","暖白纸感、细边框、冷静蓝")+styleOption("airbnb","Airbnb","白底、珊瑚红、圆润亲切")+
+  styleOption("linear","Linear","深色极简、靛紫强调、紧凑利落")+
+  '</div></div>'+
+  '<div class="appearance-section"><div class="panel-head compact"><h3>显示模式</h3></div>'+segment([["light","浅色"],["night","深色"],["system","跟随系统"]],theme,"theme",true)+'</div>'+
+  '<div class="appearance-section appearance-background"><div class="panel-head compact"><h3>背景图片</h3>'+(background?btn("移除背景图","clearBackground",undefined,"btn ghost"):"")+'</div>'+(background?'<img class="wallpaper-preview" src="'+esc(background)+'" alt="当前背景图">':"")+'<form data-form="background">'+field("background","从设备选择图片","file","",'required accept="image/*"')+formAction(background?"更换背景":"应用背景")+'</form></div></section>';
 }
 function targetSettings(){
   const s=state.settings;
@@ -570,6 +601,11 @@ function enterMenu(venueId,type="正餐",selection={}){
   variation=Object.keys(selection).length?1:0;orderOpen=true;go("menu");
 }
 function download(name,data,mime){
+  const bridge=window.webkit?.messageHandlers?.dietRecordSave;
+  if(bridge){
+    try{bridge.postMessage({name,mime,data:String(data)});return;}
+    catch(error){console.warn("native save unavailable",error);}
+  }
   const file=new Blob([data],{type:mime});
   const url=URL.createObjectURL(file),a=document.createElement("a");
   a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
@@ -631,7 +667,8 @@ const actions={
   nav:go,day:showDay,close:()=>modal.close(),
   calendar:()=>{month=day.slice(0,7);calendarDialog();},
   calMove:arg=>{const [year,m]=month.split("-").map(Number);month=dateKey(new Date(year,m-1+Number(arg),1)).slice(0,7);calendarDialog();modal.querySelector('[data-act="calMove"][data-arg="'+arg+'"]')?.focus();},
-  theme:arg=>{if(arg==="light"||arg==="night")saveAppearance({...appearance(),theme:arg});},
+  theme:arg=>{if(THEMES.includes(arg))saveAppearance({...appearance(),theme:arg});},
+  design:arg=>{if(STYLES.includes(arg))saveAppearance({...appearance(),style:arg});},
   clearBackground:()=>saveAppearance({...appearance(),background:""},"已移除背景图"),
   exportBackup:()=>download("diet-record-"+wallClock().date+".json",backupPayload(),"application/json"),
   exportEntries:exportEntriesCsv,

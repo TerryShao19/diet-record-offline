@@ -18,6 +18,16 @@ function validBackup(state) {
     state.templates.every(t=>record(t)&&typeof t.id==="string"&&typeof t.name==="string"&&array(t.items)&&t.items.every(item));
 }
 
+function cleanListState(state) {
+  if (!state || typeof state !== "object" || Array.isArray(state)) return state;
+  for (const key of ["foods","venues","categories","entries","templates"]) {
+    if (!Array.isArray(state[key])) continue;
+    state[key] = state[key].filter(item => item && typeof item === "object" && !Array.isArray(item));
+    for (const item of state[key]) if (typeof item.id !== "string" || !item.id) item.id = id();
+  }
+  return state;
+}
+
 const localDatabase=(()=>{
   const enabled=document.documentElement.dataset.localBackend==="sqlite";
   const offline=document.querySelector('meta[name="diet-record-mode"]')?.content==="offline";
@@ -49,6 +59,7 @@ const localDatabase=(()=>{
     const res=await fetch("/api/state",{cache:"no-store"});
     if(!res.ok)throw new Error("数据库暂不可用");
     const body=await res.json();
+    if(body.state!==null)cleanListState(body.state);
     if(!Number.isInteger(body.revision)||(body.state!==null&&!validBackup(body.state)))throw new Error("数据格式无法读取");
     return body;
   }
@@ -84,7 +95,7 @@ const localDatabase=(()=>{
             const remote=await fetchState();
             revision=remote.revision;rememberRevision();online=true;
             if(remote.state){
-              pending=mergeStates(remote.state,pending).state;
+              pending=cleanListState(mergeStates(remote.state,pending).state);
               remember();
             }
             continue;
@@ -125,7 +136,7 @@ const localDatabase=(()=>{
       if(!enabled)return null;
       onStatus=announce;onConflict=conflict||(()=>{});
       let queued=null;
-      try{const candidate=JSON.parse(localStorage.getItem(outboxKey));if(validBackup(candidate?.state))queued=candidate;}catch{}
+      try{const candidate=JSON.parse(localStorage.getItem(outboxKey));if(candidate?.state)cleanListState(candidate.state);if(validBackup(candidate?.state))queued=candidate;}catch{}
       try{
         const remote=await fetchState();
         online=true;revision=remote.revision;rememberRevision();

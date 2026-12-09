@@ -4,7 +4,7 @@
 
 ## Mac
 
-1. 在 [Releases](https://github.com/TerryShao19/diet-record-offline/releases/latest) 下载 `DietRecord-Offline-1.0.3.dmg`（安装后显示为「饮食记录 离线版」）。
+1. 在 [Releases](https://github.com/TerryShao19/diet-record-offline/releases/latest) 下载 `DietRecord-Offline-1.1.1.dmg`（安装后显示为「饮食记录 离线版」）。
 2. 打开 DMG，把「饮食记录 离线版」拖进「应用程序」。
 3. 双击运行；它会启动本机服务并打开浏览器。应用只监听 `127.0.0.1:8785`，不开放局域网。
 4. 数据保存在 `~/Library/Application Support/DietRecord/diet-record.sqlite3`，退出应用后仍然保留。
@@ -12,6 +12,10 @@
 Mac 应用需要系统自带或自行安装的 Python 3.9+。应用本身不含 Python 运行时。
 
 如果从 GitHub 下载后提示“无法验证开发者”，在 Finder 里右键应用 →「打开」即可；本机已经安装的版本不受影响。
+
+## 外观
+
+「设置 → 外观」内置 5 种界面风格：Apple、经典、Notion、Airbnb、Linear。每种风格都支持浅色、深色和跟随系统，切换后立即生效并自动保存。
 
 ## iPhone / iPad
 
@@ -21,6 +25,8 @@ macOS 的 `.app` / `.dmg` 不能在 iOS 上安装。iPhone、iPad 使用同一�
 2. 首次加载完成后，点「分享 → 添加到主屏幕」，名称是「饮食记录 离线版」。
 3. 之后即使 GitHub 打不开、Mac 关机或没有网络，也能从主屏幕直接打开。
 4. 数据只保存在 Safari 本机存储，不会上传。
+
+更新后重新打开主屏幕图标即可加载新版本；若仍显示旧界面，在 Safari 打开上述地址下拉刷新一次，再回到主屏幕打开。
 
 不要清理 Safari 的网站数据，也不要先删除主屏幕图标再从新地址安装，否则本机数据会丢失。建议每周在「设置 → 数据」导出一次备份。
 
