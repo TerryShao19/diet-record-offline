@@ -7,6 +7,7 @@ const wallpaper=document.querySelector("#wallpaper");
 let state=loadState(), day=wallClock().date, view="home", activeVenue=null, drawn=null;
 let filter="all", cart={}, orderOpen=false, dinnerType="正餐", mealsLeft=2, variation=0;
 let settingsTab="targets", chartRange="week", chartMetric="kcal", month=day.slice(0,7), quickTab="known", quickCat="all";
+let quickCart={}, quickSideOpen=new Set(), quickSearch="";
 let lastRemoved=null, toastTimer, lastFocus=null;
 let selectMode=false;
 const selectedEntries=new Set();
@@ -199,11 +200,11 @@ function logRow(entry,selecting=false,selected=false){
 }
 function venues(){
   const clock=wallClock();
-  return '<section class="card"><div class="panel-head"><div><h2>选一个场所</h2><p class="section-note">按 '+esc(clock.time)+' 的营业时间筛选</p></div>'+btn("听你的","randomVenue",undefined,"btn primary","shuffle")+'</div>'+
+  return '<section class="card"><div class="panel-head"><div><h2>选一个场所</h2><p class="section-note">点场所看菜单，休息中的场所也能打开</p></div>'+btn("听你的","randomVenue",undefined,"btn primary","shuffle")+'</div>'+
   (drawn?'<div class="panel-head soft-box"><span>这次去 <strong>'+esc(byVenue(drawn)?.name)+'</strong></span>'+btn("看菜单","venue",drawn,"btn soft")+'</div>':"")+
   '<div class="venue-grid">'+[...state.venues].sort((a,b)=>Number(venueOpen(b,clock.date,clock.time))-Number(venueOpen(a,clock.date,clock.time))).map(v=>{
     const open=venueOpen(v,clock.date,clock.time);
-    return '<button class="venue '+(v.id===drawn?"suggested":"")+'" '+attrs("venue",v.id)+' '+(open?"":"disabled")+'>'+icon(v.id==="dorm"?"home":"map")+'<strong>'+esc(v.name)+'</strong><span class="small">'+(open?(v.allDay?"全天可选":"营业中"):"休息中"+(nextOpen(v,clock.date,clock.time)?" · "+nextOpen(v,clock.date,clock.time):""))+'</span></button>';
+    return '<button class="venue '+(open?"":"closed ")+(v.id===drawn?"suggested":"")+'" '+attrs("venue",v.id)+'>'+icon(v.id==="dorm"?"home":"map")+'<strong>'+esc(v.name)+'</strong><span class="small">'+(open?(v.allDay?"全天可选":"营业中"):"休息中"+(nextOpen(v,clock.date,clock.time)?" · "+nextOpen(v,clock.date,clock.time):""))+'</span></button>';
   }).join("")+'</div></section>';
 }
 function categories(includeSupp=true,includeSides=true){
@@ -342,7 +343,53 @@ function quickDialog(){
     dialog("吃一口",top+'<form data-form="unknown" class="fields" style="margin-top:13px">'+field("name","吃了什么","text","","required autofocus maxlength=\"70\" placeholder=\"例如：朋友分的半包饼干\"")+'<small>先按当前时间入账，拿到成分表后再补。加入食物库也会记下这一口。</small><div class="form-actions"><button type="submit" value="record" class="btn primary">记下来</button><button type="submit" value="library" class="btn soft">加入食物库</button></div></form>');
     return;
   }
-  dialog("吃一口",top+'<label class="sr" for="quick-search">搜索食品</label><input id="quick-search" class="search" data-input="quickSearch" style="margin-top:12px" placeholder="找食品、饮料或补剂">'+quickCategoryChips()+'<div class="quick-list" id="quick-results">'+quickResults("")+'</div>',false);
+  dialog("吃一口",top+'<label class="sr" for="quick-search">搜索食品</label><input id="quick-search" class="search" data-input="quickSearch" value="'+esc(quickSearch)+'" style="margin-top:12px" placeholder="找食品、饮料或补剂">'+quickCategoryChips()+'<div class="quick-list" id="quick-results">'+quickResults(quickSearch)+'</div>'+quickTray(),false);
+}
+function quickSideRule(food,sideId){return (food.sides||[]).find(x=>x.id===sideId);}
+function quickChosenSides(order){return Object.entries(order.sides||{}).filter(([,qty])=>qty>0);}
+function quickItems(){
+  const items=[];
+  for(const [foodId,order] of Object.entries(quickCart)){
+    const food=byFood(foodId);
+    if(!food||!(order.qty>0))continue;
+    items.push(snapshot(food,order.qty));
+    for(const [sideId,qty] of Object.entries(order.sides||{})){
+      const side=byFood(sideId);
+      if(side&&qty>0)items.push(snapshot(side,qty,!!quickSideRule(food,sideId)?.included));
+    }
+  }
+  return items;
+}
+function quickTrayBody(){
+  const items=quickItems();
+  if(!items.length)return '<p class="section-note" style="margin-top:10px">点食品可多选，主菜的配菜会一起记下。</p>';
+  const s=totals(items);
+  return '<div class="quick-tray"><span class="small">已选 <b>'+items.length+'</b> 样 · <span class="num">'+(has(s.n.kcal)?nfmt(s.n.kcal):"待补")+'</span> kcal</span><span class="head-actions">'+btn("清空","quickClear",undefined,"btn ghost")+btn("记下","quickRecord",undefined,"btn primary")+'</span></div>';
+}
+function quickTray(){return '<div id="quick-tray">'+quickTrayBody()+'</div>';}
+function refreshQuick(){
+  const search=document.querySelector("#quick-search"), results=document.querySelector("#quick-results"), tray=document.querySelector("#quick-tray");
+  if(results)results.innerHTML=quickResults(search?.value??quickSearch);
+  if(tray)tray.innerHTML=quickTrayBody();
+}
+function quickChangeQty(foodId,patch){
+  const order=quickCart[foodId], food=byFood(foodId);
+  if(!order||!food)return;
+  const next=Math.max(0,round(patch(order.qty),4));
+  if(next<=0){delete quickCart[foodId];quickSideOpen.delete(foodId);}
+  else{
+    const ratio=next/order.qty;
+    order.qty=next;
+    for(const key of Object.keys(order.sides)) if(quickSideRule(food,key)?.included) order.sides[key]=round(order.sides[key]*ratio,4);
+  }
+  refreshQuick();
+}
+function quickChangeSide(arg,patch){
+  const [foodId,sideId]=arg.split("|"), order=quickCart[foodId];
+  if(!order)return;
+  const next=Math.max(0,round(patch(order.sides[sideId]||0),4));
+  if(next>0)order.sides[sideId]=next; else delete order.sides[sideId];
+  refreshQuick();
 }
 function quickResults(q){
   const ordered=[...state.foods].sort((a,b)=>{
@@ -352,24 +399,50 @@ function quickResults(q){
   const term=q.trim().toLowerCase();
   const matches=ordered.filter(f=>f.name.toLowerCase().includes(term));
   const foods=matches.filter(f=>f.category!=="side"&&(quickCat==="all"||f.category===quickCat));
-  if(foods.length)return foods.map(f=>'<div class="quick-row">'+picture(f,"thumb")+'<button class="info" '+attrs("quickQty",f.id)+'><strong>'+esc(f.name)+'</strong><small>每'+esc(f.unit)+' · '+(has(withEnergy(f.n).kcal)?auditValue(withEnergy(f.n).kcal):"营养待补")+'</small></button><button class="btn soft" aria-label="记一'+esc(f.unit+f.name)+'" '+attrs("quickAdd",f.id)+'>'+icon("plus","tiny")+' 1'+esc(f.unit)+'</button></div>').join("");
+  if(foods.length)return foods.map(quickItemRow).join("");
   if(quickCat!=="all")return '<p class="empty">这个类别下没有'+(term?"匹配的":"可记录的")+'食品。</p>';
-  return matches.length?'<p class="empty">配菜不能单独记录，请在点主菜时添加。</p>':'<p class="empty">没找到。可以用「随便吃口」先记名称。</p>';
+  return matches.length?'<p class="empty">配菜不能单独记录，请先选主菜，再在配菜里添加。</p>':'<p class="empty">没找到。可以用「随便吃口」先记名称。</p>';
+}
+function quickItemRow(f){
+  const order=quickCart[f.id], selected=!!order, nv=withEnergy(f.n);
+  const sides=state.foods.filter(x=>x.category==="side");
+  const chosen=selected?quickChosenSides(order):[];
+  const open=quickSideOpen.has(f.id);
+  const sideLines=selected?sides.map(side=>{
+    const rule=quickSideRule(f,side.id), qty=order.sides[side.id]||0;
+    return '<div class="quick-side-line"><span>'+esc(side.name)+' <b class="price">'+(rule?.included?"已含":cash(side.price))+'</b></span>'+qtyControl("quickSide",f.id+"|"+side.id,qty)+'</div>';
+  }).join(""):"";
+  const sideSummary=chosen.map(([sideId,qty])=>{const side=byFood(sideId);return side?side.name+" ×"+round(qty,3):"";}).filter(Boolean).join(" · ");
+  return '<div class="quick-item'+(selected?" selected":"")+'"><div class="quick-row">'+picture(f,"thumb")+
+    '<button type="button" class="info" aria-pressed="'+selected+'" '+attrs("quickPick",f.id)+'><strong>'+esc(f.name)+'</strong><small>每'+esc(f.unit)+' · '+(has(nv.kcal)?auditValue(nv.kcal):"营养待补")+'</small></button>'+
+    (selected?qtyControl("quick",f.id,order.qty):btn("加入","quickPick",f.id,"btn soft"))+
+    '</div>'+
+    (selected&&sides.length?'<div class="quick-side"><button type="button" class="quick-side-toggle" aria-expanded="'+open+'" '+attrs("quickSides",f.id)+'>'+icon(open?"down":"plus","tiny")+' 配菜'+(chosen.length?' · 已选 '+chosen.length:"")+(sideSummary?'<span class="quick-side-summary">'+esc(sideSummary)+'</span>':"")+'</button>'+(open?'<div class="quick-side-list">'+sideLines+'</div>':"")+'</div>':"")+
+    '</div>';
+}
+function recordQuick(){
+  const items=quickItems();
+  if(!items.length)return;
+  const mains=Object.keys(quickCart).map(byFood).filter(Boolean);
+  const titles=mains.map(f=>f.name);
+  const name=titles.length===1?titles[0]:titles.length===2?titles.join(" + "):titles[0]+"等"+titles.length+"样";
+  const type=items.every(item=>byFood(item.food)?.category==="supp")?"补剂":"随手记";
+  quickCart={};quickSideOpen.clear();quickSearch="";
+  record(makeEntry(name,items,{type}),"已记下 "+items.length+" 样");
 }
 function qtyDialog(action,arg){
-  const [a,b]=arg.split("|"), isSide=action==="sideQty", isOrder=action==="cartQty"||isSide;
+  const [a,b]=arg.split("|"), isQuick=action.startsWith("quick");
+  const isSide=action==="sideQty"||action==="quickSideEdit";
+  const isOrder=action==="cartQty"||isSide;
   const food=byFood(b||a);if(!food)return;
-  const current=isSide?cart[a]?.sides[b]:isOrder?cart[a]?.qty:1;
-  dialog(food.name,'<form data-form="qty" data-kind="'+action+'" data-food="'+esc(a)+'" data-side="'+esc(b||"")+'"><div class="field-grid">'+field("amount","数量","number",current??1,'required step="any" min="0.01" max="99999" autofocus')+select("unit","单位",[["unit",food.unit],...(food.grams?[["grams","克"]]:[])],"unit")+'</div>'+(food.grams?'<p class="section-note">1 '+esc(food.unit)+' = '+food.grams+' 克</p>':"")+formAction(isOrder?"应用":"记下来")+'</form>');
+  const current=isQuick?(isSide?quickCart[a]?.sides[b]:quickCart[a]?.qty??1):(isSide?cart[a]?.sides[b]:isOrder?cart[a]?.qty:1);
+  dialog(food.name,'<form data-form="qty" data-kind="'+action+'" data-food="'+esc(a)+'" data-side="'+esc(b||"")+'"><div class="field-grid">'+field("amount","数量","number",current??1,'required step="any" min="0.01" max="99999" autofocus')+select("unit","单位",[["unit",food.unit],...(food.grams?[["grams","克"]]:[])],"unit")+'</div>'+(food.grams?'<p class="section-note">1 '+esc(food.unit)+' = '+food.grams+' 克</p>':"")+formAction(isOrder||isQuick?"应用":"记下来")+'</form>');
 }
 function makeEntry(name,items,options={}){
   return {id:id(),day,time:wallClock().time,name,items,venue:"",type:"正餐",note:"",paid:null,draft:false,...options};
 }
 function record(entry,message="已记录"){
   saveRecord(state,entry);done();if(modal.open)modal.close();render();toast(message);
-}
-function addQuick(food,qty){
-  if(food)record(makeEntry(food.name,[snapshot(food,qty)],{type:food.category==="supp"?"补剂":"随手记"}));
 }
 function pendingDialog(){
   const entries=daily(state,day).entries.filter(e=>NAMES.some(k=>entryTotals(e).pending[k]));
@@ -771,10 +844,22 @@ const actions={
     const chips=document.querySelector("#quick-cats");
     if(chips)chips.outerHTML=quickCategoryChips();
     const search=document.querySelector("#quick-search"), results=document.querySelector("#quick-results");
-    if(results)results.innerHTML=quickResults(search?.value||"");
+    if(results)results.innerHTML=quickResults(search?.value??quickSearch);
   },
-  quickAdd:arg=>addQuick(byFood(arg),1),
-  quickQty:arg=>qtyDialog("quickQty",arg),
+  quickPick:arg=>{
+    if(quickCart[arg]){delete quickCart[arg];quickSideOpen.delete(arg);}
+    else{const food=byFood(arg);if(!food)return;quickCart[arg]=orderFor(food);}
+    refreshQuick();
+  },
+  quickMinus:arg=>quickChangeQty(arg,x=>x-1),
+  quickPlus:arg=>quickChangeQty(arg,x=>x+1),
+  quickQty:arg=>qtyDialog("quickEdit",arg),
+  quickSides:arg=>{if(quickSideOpen.has(arg))quickSideOpen.delete(arg);else quickSideOpen.add(arg);refreshQuick();},
+  quickSideMinus:arg=>quickChangeSide(arg,x=>x-1),
+  quickSidePlus:arg=>quickChangeSide(arg,x=>x+1),
+  quickSideQty:arg=>qtyDialog("quickSideEdit",arg),
+  quickClear:()=>{quickCart={};quickSideOpen.clear();refreshQuick();},
+  quickRecord:recordQuick,
   pending:pendingDialog,
   auditEnergy:energyAuditDialog,
   auditSettings:()=>{settingsTab="targets";go("settings");},
@@ -836,8 +921,7 @@ const actions={
     drawn=pool[Math.floor(Math.random()*pool.length)].id;render();
   },
   venue:arg=>{
-    const v=byVenue(arg), when=wallClock();
-    if(!v||!venueOpen(v,when.date,when.time)){toast("这个场所当前休息");return;}
+    if(!byVenue(arg))return;
     enterMenu(arg);
   },
   chooseMeal:arg=>{
@@ -972,11 +1056,30 @@ const forms={
     record(makeEntry(name,[item],{type:"随手记"}),item.food?"已记下并加入食物库":"已记下，营养待补");
   },
   qty:(d,form)=>{
+    const kind=form.dataset.kind;
     const food=byFood(form.dataset.side||form.dataset.food);if(!food)return;
-    const n=Number(d.get("amount")), qty=d.get("unit")==="grams"?n/food.grams:n;
-    if(form.dataset.kind==="quickQty")addQuick(food,qty);
-    else {
-      const group=form.dataset.kind==="sideQty"?"side":"cart";
+    const n=Number(d.get("amount")), qty=d.get("unit")==="grams"?n/(food.grams||1):n;
+    if(kind==="quickEdit"){
+      const foodId=form.dataset.food, main=byFood(foodId);
+      if(qty<=0){delete quickCart[foodId];quickSideOpen.delete(foodId);}
+      else if(quickCart[foodId]){
+        const order=quickCart[foodId], ratio=qty/order.qty;
+        order.qty=qty;
+        for(const key of Object.keys(order.sides)) if(quickSideRule(main,key)?.included) order.sides[key]=round(order.sides[key]*ratio,4);
+      }else if(main){
+        quickCart[foodId]=orderFor(main);quickCart[foodId].qty=qty;
+        for(const key of Object.keys(quickCart[foodId].sides)) quickCart[foodId].sides[key]=qty;
+      }
+      quickDialog();
+    }else if(kind==="quickSideEdit"){
+      const foodId=form.dataset.food, sideId=form.dataset.side;
+      if(quickCart[foodId]){
+        if(qty<=0)delete quickCart[foodId].sides[sideId];
+        else quickCart[foodId].sides[sideId]=qty;
+      }
+      quickDialog();
+    }else{
+      const group=kind==="sideQty"?"side":"cart";
       const arg=form.dataset.food+(form.dataset.side?"|"+form.dataset.side:"");
       modal.close();changeQuantity(group,()=>qty,arg);
     }
@@ -1109,7 +1212,7 @@ document.addEventListener("change",event=>{
   if(group&&input.tagName==="SELECT")refreshPortionEnergy(group);
 });
 document.addEventListener("input",event=>{
-  if(event.target.dataset.input==="quickSearch") document.querySelector("#quick-results").innerHTML=quickResults(event.target.value);
+  if(event.target.dataset.input==="quickSearch"){quickSearch=event.target.value;document.querySelector("#quick-results").innerHTML=quickResults(quickSearch);}
   if(event.target.dataset.input==="librarySearch"){libraryQuery=event.target.value;const grid=document.querySelector("#library-grid");if(grid)grid.outerHTML=libraryGrid();}
   if(event.target.dataset.input==="comboSearch"){
     const query=event.target.value.trim().toLowerCase();
