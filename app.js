@@ -233,7 +233,7 @@ function foodCard(food,inMenu){
   const q=cart[food.id], selected=inMenu&&q?.qty>0;
   const nv=withEnergy(food.n), title=esc(food.name);
   const nutrition=NAMES.slice(1).map(k=>METRICS[k][0].slice(0,1)+" "+(has(nv[k])?nfmt(nv[k])+"g":"待补")).join(" · ");
-  return '<article class="food-card '+(selected?"selected":"")+'"><button class="food-photo" aria-label="'+esc((inMenu?"选择":"编辑")+food.name)+'" '+attrs(inMenu?"cartToggle":"foodEdit",food.id)+'>'+picture(food)+'</button><div class="food-detail"><button class="food-title" '+attrs(inMenu?"cartToggle":"foodEdit",food.id)+'>'+title+'</button><small>'+nutrition+'</small><div class="food-bottom"><span class="price">'+cash(food.price)+'</span>'+(inMenu?(selected?'<span class="head-actions">'+qtyControl("cart",food.id,q.qty)+iconBtn("取消选中"+food.name,"close","cartToggle",food.id)+'</span>':btn("选入","cartToggle",food.id,"btn soft")):'<span class="chip">'+esc(byCat(food.category)?.name||"未分类")+'</span>')+'</div>'+
+  return '<article class="food-card '+(selected?"selected":"")+'"><button class="food-photo" aria-label="'+esc((inMenu?"选择":"编辑")+food.name)+'" '+attrs(inMenu?"cartToggle":"foodEdit",food.id)+'>'+picture(food)+'</button><div class="food-detail"><button class="food-title" '+attrs(inMenu?"cartToggle":"foodEdit",food.id)+'>'+title+'</button><small>'+nutrition+'</small><div class="food-bottom"><span class="price">'+cash(food.price)+'</span>'+(inMenu?(selected?'<span class="head-actions">'+qtyControl("cart",food.id,q.qty)+iconBtn("取消选中"+food.name,"close","cartToggle",food.id)+'</span>':btn("选入","cartToggle",food.id,"btn soft")):'<span class="head-actions">'+btn("记录已吃","foodEat",food.id,"btn soft")+'<span class="chip">'+esc(byCat(food.category)?.name||"未分类")+'</span></span>')+'</div>'+
   (selected&&food.sides?.length?'<div class="side"><small>配菜</small>'+food.sides.map(rule=>{
     const side=byFood(rule.id);if(!side)return "";
     return '<div class="side-line"><span>'+esc(side.name)+' <b class="price">'+(rule.included?"已含":cash(side.price))+'</b></span>'+qtyControl("side",food.id+"|"+side.id,q.sides[side.id]||0)+'</div>';
@@ -860,6 +860,7 @@ const actions={
   quickSideQty:arg=>qtyDialog("quickSideEdit",arg),
   quickClear:()=>{quickCart={};quickSideOpen.clear();refreshQuick();},
   quickRecord:recordQuick,
+  foodEat:arg=>qtyDialog("foodEat",arg),
   pending:pendingDialog,
   auditEnergy:energyAuditDialog,
   auditSettings:()=>{settingsTab="targets";go("settings");},
@@ -1078,6 +1079,11 @@ const forms={
         else quickCart[foodId].sides[sideId]=qty;
       }
       quickDialog();
+    }else if(kind==="foodEat"){
+      if(qty<=0)return;
+      const items=[snapshot(food,qty)];
+      for(const rule of food.sides||[]) if(rule.included){const side=byFood(rule.id);if(side)items.push(snapshot(side,qty,true));}
+      record(makeEntry(food.name,items,{type:food.category==="supp"?"补剂":"随手记"}),"已记下 "+food.name);
     }else{
       const group=kind==="sideQty"?"side":"cart";
       const arg=form.dataset.food+(form.dataset.side?"|"+form.dataset.side:"");
